@@ -1,0 +1,2314 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>고대 혼밥/카공 맵 | KU Solo Dining & Study Map</title>
+  
+  <!-- Google Fonts: Noto Sans KR & Montserrat for English typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome for Premium Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Leaflet CSS for maps (Omitted integrity checks for local file compatibility) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    /* Design Tokens & CSS Variables */
+    :root {
+      --ku-crimson: #862633;
+      --ku-crimson-dark: #661a24;
+      --ku-crimson-light: #f7e9eb;
+      --ku-gold: #c5a059;
+      --ku-gold-light: #faf5eb;
+      --text-main: #1c1c1c;
+      --text-muted: #666666;
+      --bg-white: #ffffff;
+      --bg-light: #fcfbfc;
+      --shadow-sm: 0 2px 8px rgba(134, 38, 51, 0.08);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.12);
+      --shadow-lg: 0 12px 32px rgba(134, 38, 51, 0.15);
+      --border-radius: 12px;
+      --border-radius-pill: 30px;
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+      /* Crowd status colors */
+      --status-free: #2b8a3e;
+      --status-free-bg: #ebfbee;
+      --status-normal: #e67e22;
+      --status-normal-bg: #fdf6ec;
+      --status-busy: #e03131;
+      --status-busy-bg: #fff5f5;
+    }
+
+    /* Reset & Base Styles */
+    html, body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans KR', 'Montserrat', sans-serif;
+    }
+
+    body {
+      color: var(--text-main);
+      background-color: var(--bg-light);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header & Navigation */
+    header {
+      background-color: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 2px solid var(--ku-crimson-light);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 1000;
+      position: relative;
+      box-shadow: var(--shadow-sm);
+      height: 64px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand i {
+      color: var(--ku-crimson);
+      font-size: 1.5rem;
+    }
+
+    .brand h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--ku-crimson);
+      letter-spacing: -0.5px;
+    }
+
+    /* Header Filters (Mobile only) */
+    .filters {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .filter-btn {
+      background-color: var(--bg-white);
+      border: 1.5px solid var(--ku-crimson-light);
+      color: var(--ku-crimson);
+      padding: 8px 16px;
+      border-radius: var(--border-radius-pill);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: var(--transition);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .filter-btn:hover {
+      background-color: var(--ku-crimson-light);
+      transform: translateY(-1px);
+    }
+
+    .filter-btn.active {
+      background-color: var(--ku-crimson);
+      border-color: var(--ku-crimson);
+      color: var(--bg-white);
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(134, 38, 51, 0.3);
+    }
+
+    /* Actions Section */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .action-btn {
+      background-color: var(--bg-white);
+      border: 1px solid #e0e0e0;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .action-btn:hover {
+      color: var(--ku-crimson);
+      border-color: var(--ku-crimson);
+      background-color: var(--ku-crimson-light);
+    }
+
+    .action-btn-primary {
+      background-color: var(--ku-crimson);
+      color: var(--bg-white);
+      border-color: var(--ku-crimson);
+    }
+
+    .action-btn-primary:hover {
+      background-color: var(--ku-crimson-dark);
+      color: var(--bg-white);
+    }
+
+    /* Split layout container */
+    .app-layout {
+      display: flex;
+      flex: 1;
+      height: calc(100% - 64px);
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Sidebar Layout (Desktop) */
+    .sidebar {
+      width: 380px;
+      min-width: 380px;
+      background-color: var(--bg-white);
+      border-right: 2px solid var(--ku-crimson-light);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      z-index: 999;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sidebar-view {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .sidebar-view.hidden {
+      display: none !important;
+    }
+
+    .sidebar-header {
+      padding: 20px;
+      border-bottom: 1px solid #f0f0f0;
+      background-color: #fafafb;
+    }
+
+    .sidebar-header h2 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--ku-crimson);
+      margin-bottom: 4px;
+    }
+
+    .sidebar-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Sidebar Category Filter Toggles */
+    .sidebar-category-filters {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 12px 20px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .sidebar-filter-btn {
+      background-color: var(--bg-light);
+      border: 1px solid #e0e0e0;
+      padding: 8px 4px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: var(--transition);
+      text-align: center;
+    }
+
+    .sidebar-filter-btn.active {
+      background-color: var(--ku-crimson-light);
+      color: var(--ku-crimson);
+      border-color: var(--ku-crimson);
+    }
+
+    /* Hashtags Filtering Section */
+    .hashtag-section {
+      padding: 14px 20px;
+      border-bottom: 1px solid #f0f0f0;
+      background-color: #fcfbfc;
+    }
+
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hashtag-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 90px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    /* Custom styled scrollbar for hashtags */
+    .hashtag-container::-webkit-scrollbar {
+      width: 4px;
+    }
+    .hashtag-container::-webkit-scrollbar-thumb {
+      background-color: #ddd;
+      border-radius: 4px;
+    }
+
+    .tag-pill {
+      background-color: var(--bg-white);
+      border: 1px solid #e0e0e0;
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: var(--border-radius-pill);
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .tag-pill:hover {
+      border-color: var(--ku-crimson);
+      color: var(--ku-crimson);
+      background-color: var(--ku-crimson-light);
+    }
+
+    .tag-pill.active {
+      background-color: var(--ku-crimson);
+      color: var(--bg-white);
+      border-color: var(--ku-crimson);
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(134, 38, 51, 0.2);
+    }
+
+    /* Place Cards List View */
+    .place-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .place-card {
+      padding: 16px 20px;
+      border-bottom: 1px solid #f2f2f2;
+      cursor: pointer;
+      transition: var(--transition);
+      border-left: 4px solid transparent;
+      background-color: var(--bg-white);
+    }
+
+    .place-card:hover {
+      background-color: #fafafb;
+      border-left-color: var(--ku-crimson-light);
+    }
+
+    .place-card.selected {
+      background-color: var(--ku-crimson-light);
+      border-left-color: var(--ku-crimson);
+    }
+
+    .place-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .place-card-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    .place-card-features {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .place-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .place-card-tags {
+      font-size: 0.75rem;
+      color: var(--ku-crimson);
+      font-weight: 500;
+      display: flex;
+      gap: 4px;
+    }
+
+    /* Sidebar Detail View styling */
+    .sidebar-detail-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #f0f0f0;
+      background-color: #fafafb;
+    }
+
+    .back-to-list-btn {
+      background: none;
+      border: none;
+      color: var(--ku-crimson);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sidebar-detail-body {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .sidebar-detail-footer {
+      padding: 16px 20px;
+      border-top: 1px solid #f0f0f0;
+      background-color: #fafafb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Mobile Floating Filter elements */
+    .mobile-filter-bar {
+      display: none;
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 998;
+      pointer-events: none;
+    }
+
+    .mobile-hashtag-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      pointer-events: auto;
+      padding: 6px;
+      background-color: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border-radius: var(--border-radius-pill);
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--ku-crimson-light);
+    }
+
+    .mobile-hashtag-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .mobile-hashtag-scroll {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Map Workspace */
+    .map-workspace {
+      flex: 1;
+      height: 100%;
+      position: relative;
+    }
+
+    .map-engine {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+    }
+
+    /* Custom Leaflet Map Popup Styling */
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      padding: 0;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--ku-crimson-light);
+    }
+
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: 280px !important;
+    }
+
+    /* Custom Marker Styles */
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: var(--transition);
+      cursor: pointer;
+    }
+
+    .custom-marker:hover {
+      transform: scale(1.15) translateY(-5px);
+    }
+
+    .custom-marker i {
+      font-size: 0.9rem;
+    }
+
+    /* Selected Highlight Pulse Ring Animation */
+    @keyframes pulse-ring {
+      0% {
+        box-shadow: 0 0 0 0 rgba(134, 38, 51, 0.7);
+      }
+      70% {
+        box-shadow: 0 0 0 12px rgba(134, 38, 51, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(134, 38, 51, 0);
+      }
+    }
+
+    .custom-marker.active-selected {
+      transform: scale(1.3) translateY(-6px) !important;
+      border-color: var(--ku-crimson) !important;
+      animation: pulse-ring 1.5s infinite;
+      z-index: 9999 !important;
+    }
+
+    .temp-pin {
+      animation: bouncePin 1s infinite alternate;
+    }
+
+    @keyframes bouncePin {
+      from { transform: translateY(0); }
+      to { transform: translateY(-8px); }
+    }
+
+    .temp-popup-btn {
+      background-color: var(--ku-crimson);
+      color: #fff;
+      border: none;
+      padding: 6px 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      margin-top: 6px;
+      width: 100%;
+      transition: var(--transition);
+    }
+    
+    .temp-popup-btn:hover {
+      background-color: var(--ku-crimson-dark);
+    }
+
+    /* Details Panel / Card sliding from bottom (Mobile only) */
+    .details-drawer {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(120%);
+      width: 90%;
+      max-width: 440px;
+      background-color: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow-lg);
+      z-index: 2000;
+      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      border: 2px solid var(--ku-crimson-light);
+      overflow-y: auto;
+      max-height: 80vh;
+    }
+
+    .details-drawer.active {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .drawer-header {
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .place-category {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 6px;
+    }
+
+    .category-honbab {
+      background-color: var(--ku-crimson);
+      color: #ffffff;
+      border: 1px solid var(--ku-crimson);
+    }
+
+    .category-kagong {
+      background-color: #ffffff;
+      color: var(--ku-crimson);
+      border: 1px solid var(--ku-crimson);
+    }
+
+    .place-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .close-drawer {
+      background: none;
+      border: none;
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      transition: var(--transition);
+    }
+
+    .close-drawer:hover {
+      color: var(--ku-crimson);
+    }
+
+    .drawer-body {
+      padding: 18px 20px;
+    }
+
+    /* Live Crowd Status Card */
+    .crowd-status-card {
+      background-color: #fafafa;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .status-display {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .status-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--text-main);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: var(--border-radius-pill);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .badge-none {
+      background-color: #f1f3f5;
+      color: #868e96;
+    }
+
+    .badge-free {
+      background-color: var(--status-free-bg);
+      color: var(--status-free);
+    }
+
+    .badge-normal {
+      background-color: var(--status-normal-bg);
+      color: var(--status-normal);
+    }
+
+    .badge-busy {
+      background-color: var(--status-busy-bg);
+      color: var(--status-busy);
+    }
+
+    .status-time {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-left: 6px;
+      font-weight: normal;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: currentColor;
+      animation: pulse-animation 1.5s infinite;
+    }
+
+    @keyframes pulse-animation {
+      0% { transform: scale(0.95); opacity: 0.5; }
+      50% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.5; }
+    }
+
+    .report-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .report-btn {
+      border: 1px solid #ddd;
+      background-color: #fff;
+      padding: 8px 4px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .report-btn-free:hover {
+      border-color: var(--status-free);
+      background-color: var(--status-free-bg);
+      color: var(--status-free);
+    }
+
+    .report-btn-normal:hover {
+      border-color: var(--status-normal);
+      background-color: var(--status-normal-bg);
+      color: var(--status-normal);
+    }
+
+    .report-btn-busy:hover {
+      border-color: var(--status-busy);
+      background-color: var(--status-busy-bg);
+      color: var(--status-busy);
+    }
+
+    .info-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .info-item i {
+      color: var(--ku-crimson);
+      font-size: 1rem;
+      margin-top: 3px;
+      width: 16px;
+      text-align: center;
+    }
+
+    .info-label {
+      font-weight: 500;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      min-width: 60px;
+    }
+
+    .info-value {
+      font-size: 0.9rem;
+      color: var(--text-main);
+      line-height: 1.4;
+    }
+
+    .features-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .tag-badge {
+      font-size: 0.8rem;
+      background-color: #f1f3f5;
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: var(--border-radius-pill);
+      font-weight: 500;
+    }
+
+    .drawer-footer {
+      padding: 12px 20px;
+      background-color: #fcfbfc;
+      border-top: 1px solid #f0f0f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .drawer-footer-left {
+      display: flex;
+      gap: 8px;
+    }
+
+    .drawer-btn {
+      padding: 8px 14px;
+      border-radius: var(--border-radius);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #ddd;
+      background-color: var(--bg-white);
+      color: var(--text-main);
+      transition: var(--transition);
+      text-decoration: none;
+    }
+
+    .drawer-btn:hover {
+      background-color: #f1f3f5;
+    }
+
+    .drawer-btn-edit {
+      border-color: var(--ku-gold);
+      color: var(--ku-gold);
+    }
+    .drawer-btn-edit:hover {
+      background-color: var(--ku-gold-light);
+    }
+
+    .nav-link {
+      background-color: var(--ku-crimson);
+      color: var(--bg-white);
+      border-color: var(--ku-crimson);
+    }
+
+    .nav-link:hover {
+      background-color: var(--ku-crimson-dark);
+      transform: translateY(-1px);
+    }
+
+    /* CRUD Modal styling */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(4px);
+      z-index: 3000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .settings-modal {
+      background-color: var(--bg-white);
+      border-radius: var(--border-radius);
+      width: 90%;
+      max-width: 480px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      transform: scale(0.9);
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      border: 1px solid var(--ku-crimson-light);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-overlay.active .settings-modal {
+      transform: scale(1);
+    }
+
+    .modal-header {
+      background-color: var(--ku-crimson);
+      color: var(--bg-white);
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .close-modal {
+      background: none;
+      border: none;
+      color: var(--bg-white);
+      font-size: 1.2rem;
+      cursor: pointer;
+      opacity: 0.8;
+      transition: var(--transition);
+    }
+
+    .close-modal:hover {
+      opacity: 1;
+    }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text-main);
+    }
+
+    .form-group select, .form-group input, .form-group textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #dcdcdc;
+      font-size: 0.9rem;
+      outline: none;
+      transition: var(--transition);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      height: 70px;
+    }
+
+    .form-group select:focus, .form-group input:focus, .form-group textarea:focus {
+      border-color: var(--ku-crimson);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-help {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      background-color: #f8f9fa;
+      border-top: 1px solid #eeeeee;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      background-color: #e9ecef;
+      color: #495057;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: var(--transition);
+    }
+
+    .btn-secondary:hover {
+      background-color: #dee2e6;
+    }
+
+    .btn-danger {
+      background-color: #ffc9c9;
+      color: #c92a2a;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: var(--transition);
+      margin-right: auto;
+    }
+
+    .btn-danger:hover {
+      background-color: #fa5252;
+      color: white;
+    }
+
+    .btn-primary {
+      background-color: var(--ku-crimson);
+      color: var(--bg-white);
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: var(--transition);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--ku-crimson-dark);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      background-color: #2b2b2b;
+      color: #ffffff;
+      padding: 10px 20px;
+      border-radius: var(--border-radius-pill);
+      box-shadow: var(--shadow-md);
+      z-index: 4000;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: transform 0.3s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+      .sidebar {
+        display: none !important;
+      }
+
+      .mobile-filter-bar {
+        display: block;
+      }
+
+      .app-layout {
+        height: calc(100% - 64px);
+      }
+    }
+
+    @media (min-width: 769px) {
+      header .filters {
+        display: none !important;
+      }
+
+      .mobile-filter-bar {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <i class="fa-solid fa-map-location-dot"></i>
+      <h1>고대 혼밥/카공 맵</h1>
+    </div>
+    
+    <!-- Filter Buttons (Header version, only visible on Mobile) -->
+    <div class="filters">
+      <button class="filter-btn active" data-category="all">
+        <i class="fa-solid fa-border-all"></i> 모두보기
+      </button>
+      <button class="filter-btn" data-category="honbab">
+        <i class="fa-solid fa-utensils"></i> 혼밥
+      </button>
+      <button class="filter-btn" data-category="kagong">
+        <i class="fa-solid fa-mug-hot"></i> 카공
+      </button>
+    </div>
+
+    <!-- Actions -->
+    <div class="header-actions">
+      <button class="action-btn action-btn-primary" id="openAddPlace" title="직접 장소 추가하기">
+        <i class="fa-solid fa-plus"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Split View App Layout -->
+  <div class="app-layout">
+    
+    <!-- Sidebar List & Detail views (Desktop only) -->
+    <aside class="sidebar">
+      
+      <!-- Sidebar List View -->
+      <div id="sidebarListView" class="sidebar-view">
+        <div class="sidebar-header">
+          <h2>혼밥/카공 플레이스</h2>
+          <p class="sidebar-subtitle">고려대학교 서울캠퍼스 주변 지도 서비스</p>
+        </div>
+        
+        <!-- Category Filter Buttons inside sidebar -->
+        <div class="sidebar-category-filters">
+          <button class="sidebar-filter-btn active" data-category="all">모두보기</button>
+          <button class="sidebar-filter-btn" data-category="honbab">혼밥</button>
+          <button class="sidebar-filter-btn" data-category="kagong">카공</button>
+        </div>
+
+        <!-- Hashtag Selector Section -->
+        <div class="hashtag-section">
+          <div class="section-label">
+            <i class="fa-solid fa-tags"></i> 해시태그 필터
+          </div>
+          <div class="hashtag-container" id="desktopHashtagContainer">
+            <!-- Dyn. hashtags -->
+          </div>
+        </div>
+
+        <!-- Place Cards List -->
+        <div class="place-list" id="placeListContainer">
+          <!-- Dyn. place cards -->
+        </div>
+      </div>
+
+      <!-- Sidebar Detail View (Visible when spot is selected) -->
+      <div id="sidebarDetailView" class="sidebar-view hidden">
+        <div class="sidebar-detail-header">
+          <button class="back-to-list-btn" id="backToListBtn">
+            <i class="fa-solid fa-arrow-left"></i> 목록으로 돌아가기
+          </button>
+        </div>
+        <div class="sidebar-detail-body">
+          <div style="padding: 20px;">
+            <span class="place-category" id="sidebarPlaceCategory">혼밥</span>
+            <h2 class="place-title" id="sidebarPlaceTitle">식당 이름</h2>
+            
+            <!-- Real-time Crowd Status (Desktop version) -->
+            <div class="crowd-status-card" style="margin-top: 16px;">
+              <div class="status-display">
+                <span class="status-title"><i class="fa-solid fa-users"></i> 실시간 혼잡도</span>
+                <span class="status-badge badge-none" id="sidebarCrowdBadge">
+                  <span class="pulse-dot"></span>
+                  <span id="sidebarCrowdText">정보 없음</span>
+                  <span class="status-time" id="sidebarCrowdTime"></span>
+                </span>
+              </div>
+              <div class="report-buttons">
+                <button class="report-btn report-btn-free" data-status="free">🟢 여유</button>
+                <button class="report-btn report-btn-normal" data-status="normal">🟡 보통</button>
+                <button class="report-btn report-btn-busy" data-status="busy">🔴 혼잡</button>
+              </div>
+            </div>
+
+            <div class="info-item" style="margin-top: 20px;">
+              <i class="fa-solid fa-sparkles"></i>
+              <div>
+                <span class="info-label">대표 특징</span>
+                <span class="info-value" id="sidebarPlaceFeatures">특징 정보</span>
+              </div>
+            </div>
+            <div class="info-item">
+              <i class="fa-solid fa-location-dot"></i>
+              <div>
+                <span class="info-label">위치 안내</span>
+                <span class="info-value" id="sidebarPlaceLocation">위치 정보</span>
+              </div>
+            </div>
+            <div class="info-item">
+              <i class="fa-solid fa-circle-info"></i>
+              <div>
+                <span class="info-label">추천 팁</span>
+                <span class="info-value" id="sidebarPlaceTip">팁 정보</span>
+              </div>
+            </div>
+            
+            <div class="features-container" id="sidebarPlaceTags">
+              <!-- Tags -->
+            </div>
+          </div>
+        </div>
+        <div class="sidebar-detail-footer">
+          <button class="drawer-btn drawer-btn-edit" id="sidebarEditPlaceBtn">
+            <i class="fa-solid fa-pen-to-square"></i> 수정
+          </button>
+          <a href="#" target="_blank" class="drawer-btn nav-link" id="sidebarNaverMapSearch">
+            <i class="fa-solid fa-location-arrow"></i> 네이버 지도 검색
+          </a>
+        </div>
+      </div>
+      
+    </aside>
+
+    <!-- Map Workspace (Shared) -->
+    <div class="map-workspace">
+      
+      <!-- Mobile Floating Filter Bar (Horizontal scrollable tags) -->
+      <div class="mobile-filter-bar">
+        <div class="mobile-hashtag-scroll" id="mobileHashtagContainer">
+          <!-- Dyn. tags scroll -->
+        </div>
+      </div>
+
+      <!-- Map layer -->
+      <div id="leafletMap" class="map-engine"></div>
+      
+      <!-- Detail Info Drawer (Mobile only) -->
+      <div class="details-drawer" id="detailDrawer">
+        <div class="drawer-header">
+          <div>
+            <span class="place-category" id="placeCategory">혼밥</span>
+            <h2 class="place-title" id="placeTitle">식당 이름</h2>
+          </div>
+          <button class="close-drawer" id="closeDrawer">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="drawer-body">
+          <!-- Real-time Crowd Status (Mobile version) -->
+          <div class="crowd-status-card">
+            <div class="status-display">
+              <span class="status-title"><i class="fa-solid fa-users"></i> 실시간 혼잡도</span>
+              <span class="status-badge badge-none" id="crowdBadge">
+                <span class="pulse-dot"></span>
+                <span id="crowdText">정보 없음</span>
+                <span class="status-time" id="crowdTime"></span>
+              </span>
+            </div>
+            <div class="report-buttons">
+              <button class="report-btn report-btn-free" data-status="free">🟢 여유</button>
+              <button class="report-btn report-btn-normal" data-status="normal">🟡 보통</button>
+              <button class="report-btn report-btn-busy" data-status="busy">🔴 혼잡</button>
+            </div>
+          </div>
+
+          <div class="info-item" style="margin-top: 16px;">
+            <i class="fa-solid fa-sparkles"></i>
+            <div>
+              <span class="info-label">대표 특징</span>
+              <span class="info-value" id="placeFeatures">특징 정보</span>
+            </div>
+          </div>
+          <div class="info-item">
+            <i class="fa-solid fa-location-dot"></i>
+            <div>
+              <span class="info-label">위치 안내</span>
+              <span class="info-value" id="placeLocation">위치 정보</span>
+            </div>
+          </div>
+          <div class="info-item">
+            <i class="fa-solid fa-circle-info"></i>
+            <div>
+              <span class="info-label">추천 팁</span>
+              <span class="info-value" id="placeTip">팁 정보</span>
+            </div>
+          </div>
+          
+          <div class="features-container" id="placeTags">
+            <!-- Tags -->
+          </div>
+        </div>
+        <div class="drawer-footer">
+          <div class="drawer-footer-left">
+            <button class="drawer-btn drawer-btn-edit" id="editPlaceBtn">
+              <i class="fa-solid fa-pen-to-square"></i> 수정
+            </button>
+          </div>
+          <a href="#" target="_blank" class="drawer-btn nav-link" id="naverMapSearch">
+            <i class="fa-solid fa-location-arrow"></i> 네이버 지도 검색
+          </a>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  <!-- Add/Edit Place Modal -->
+  <div class="modal-overlay" id="placeFormModal">
+    <div class="settings-modal">
+      <div class="modal-header">
+        <h2 id="placeFormTitle">새 장소 등록</h2>
+        <button class="close-modal" id="closePlaceForm">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="formPlaceId">
+        
+        <div class="form-group">
+          <label for="formPlaceName">장소 이름 *</label>
+          <input type="text" id="formPlaceName" required placeholder="예: 고래돈까스">
+        </div>
+        
+        <div class="form-group">
+          <label for="formPlaceCategory">카테고리 *</label>
+          <select id="formPlaceCategory">
+            <option value="honbab">혼밥 (식당)</option>
+            <option value="kagong">카공 (카페)</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="formPlaceLat">위도(Latitude) *</label>
+            <input type="number" step="any" id="formPlaceLat" required placeholder="예: 37.5863">
+          </div>
+          <div class="form-group">
+            <label for="formPlaceLng">경도(Longitude) *</label>
+            <input type="number" step="any" id="formPlaceLng" required placeholder="예: 127.0298">
+          </div>
+        </div>
+        <div class="form-help" style="margin-top: -8px; margin-bottom: 10px;">
+          💡 지도의 아무 곳이나 클릭하면 해당 좌표가 자동으로 채워집니다.
+        </div>
+
+        <div class="form-group">
+          <label for="formPlaceFeatures">대표 특징 *</label>
+          <input type="text" id="formPlaceFeatures" required placeholder="예: 1인석 완비, 푸짐한 양">
+        </div>
+
+        <div class="form-group">
+          <label for="formPlaceLocation">상세 위치/설명</label>
+          <input type="text" id="formPlaceLocation" placeholder="예: 안암역 2번 출구에서 보도 2분">
+        </div>
+
+        <div class="form-group">
+          <label for="formPlaceTip">추천 팁</label>
+          <textarea id="formPlaceTip" placeholder="예: 구석 바 테이블이 조용해서 혼자 오기 가장 좋습니다."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="formPlaceTags">검색 태그 (쉼표로 구분)</label>
+          <input type="text" id="formPlaceTags" placeholder="예: #돈까스, #혼밥추천, #역근처">
+        </div>
+      </div>
+      
+      <div class="modal-footer">
+        <button class="btn-danger" id="deletePlaceBtn" style="display: none;"><i class="fa-solid fa-trash"></i> 삭제</button>
+        <button class="btn-secondary" id="cancelPlaceForm">취소</button>
+        <button class="btn-primary" id="savePlaceBtn">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="appToast">설정이 저장되었습니다.</div>
+
+  <!-- Leaflet Javascript Library (integrity check removed for local compatibility) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <!-- JavaScript Code -->
+  <script>
+    // ----------------------------------------------------
+    // 1. Data Store: Verified active spots around Korea Univ (As of June 2026)
+    // ----------------------------------------------------
+    const DEFAULT_SPOT_DATA = [
+      {
+        id: 1,
+        name: "고래돈까스",
+        category: "honbab",
+        categoryText: "혼밥",
+        coords: [37.5863, 127.0298],
+        features: "1인석 완비, 가성비 뛰어난 수제 돈까스 세트",
+        location: "안암역 2번 출구 근처 골목 (서울 성북구 개운사길 22-5)",
+        tip: "혼자 온 대학생들이 편히 앉기 좋은 바 형태의 좌석이 준비되어 있습니다. 든든한 한 끼 추천!",
+        tags: ["#돈까스맛집", "#1인석완비", "#가성비", "#안암역2번출구"]
+      },
+      {
+        id: 2,
+        name: "한술식당 고대안암점",
+        category: "honbab",
+        categoryText: "혼밥",
+        coords: [37.5865, 127.0293],
+        features: "정갈하고 든든한 1인 덮밥 전문점",
+        location: "안암역 3번 출구 근처 (서울 성북구 인촌로24길 21)",
+        tip: "깔끔한 덮밥 정식으로 혼밥하기 적합한 바 테이블 좌석이 구비되어 있어 매우 쾌적합니다.",
+        tags: ["#1인덮밥", "#바테이블", "#깔끔한인테리어", "#안암역3번출구"]
+      },
+      {
+        id: 3,
+        name: "금쪽삼겹 고대본점",
+        category: "honbab",
+        categoryText: "혼밥",
+        coords: [37.5857, 127.0295],
+        features: "혼자서도 고기를 구워 먹을 수 있는 1인 고기 정식",
+        location: "안암역 3번 출구 근처 골목 (서울 성북구 인촌로24길 31)",
+        tip: "삼겹살을 정갈한 1인 트레이 세트로 구워 제공하므로 옷에 냄새 밸 염려 없이 고기 혼밥이 가능합니다.",
+        tags: ["#1인삼겹살", "#고기혼밥", "#가성비정식", "#안암역3번출구"]
+      },
+      {
+        id: 4,
+        name: "와플앨리",
+        category: "kagong",
+        categoryText: "카공",
+        coords: [37.5868, 127.0304],
+        features: "공부하기 좋은 차분한 매장 테이블, 수제 젤라토 와플",
+        location: "안암역 2번 출구 개운사길 방향 (서울 성북구 개운사길 9)",
+        tip: "테이블 간격이 넓고 조용하며, 당 충전하기 좋은 수제 와플과 함께 전자기기 작업에 적합합니다.",
+        tags: ["#와플맛집", "#아늑한좌석", "#콘센트지원", "#조용한카공"]
+      },
+      {
+        id: 5,
+        name: "카페 J",
+        category: "kagong",
+        categoryText: "카공",
+        coords: [37.5854, 127.0276],
+        features: "개운사길에 위치한 집중도 높은 학업 특화 카페",
+        location: "이공계 캠퍼스 인접 개운사길 (서울 성북구 개운사길 36)",
+        tip: "차분하고 잔잔한 음악 선곡과 잘 배치된 콘센트 덕분에 노트북 코딩이나 시험 공부에 몰입하기 좋습니다.",
+        tags: ["#학습분위기", "#이공대인접", "#콘센트풍부", "#조용한공간"]
+      },
+      {
+        id: 6,
+        name: "스타벅스 안암역점",
+        category: "kagong",
+        categoryText: "카공",
+        coords: [37.5860, 127.0301],
+        features: "안정적인 통신 환경, 2층과 3층의 넓은 비즈니스 테이블",
+        location: "안암역 2번 출구 바로 앞 (서울 성북구 인촌로 262)",
+        tip: "프랜차이즈답게 넉넉한 공간과 강력한 와이파이, 2·3층의 카공/업무용 대형 중앙 테이블이 확보되어 있습니다.",
+        tags: ["#역세권카페", "#대형매장", "#와이파이우수", "#콘센트테이블"]
+      }
+    ];
+
+    let SPOT_DATA = [];
+
+    // ----------------------------------------------------
+    // 2. Global State & DOM Elements
+    // ----------------------------------------------------
+    let activeCategory = 'all';
+    let selectedHashtag = null; 
+    let currentlySelectedPlaceId = null;
+    let liveUpdateTimer = null;
+
+    // Map instances & markers
+    let leafletMapInstance = null;
+    let leafletMarkers = [];
+    let leafletTempMarker = null;
+
+    const CENTER_LAT = 37.5888;
+    const CENTER_LNG = 127.0327;
+    const DEFAULT_ZOOM = 16;
+    
+    // Core Layout DOM Elements
+    const detailDrawer = document.getElementById('detailDrawer');
+    const closeDrawerBtn = document.getElementById('closeDrawer');
+    const appToast = document.getElementById('appToast');
+    const editPlaceBtn = document.getElementById('editPlaceBtn');
+    const sidebarEditPlaceBtn = document.getElementById('sidebarEditPlaceBtn');
+    const backToListBtn = document.getElementById('backToListBtn');
+
+    // Drawer Contents (Mobile)
+    const placeCategory = document.getElementById('placeCategory');
+    const placeTitle = document.getElementById('placeTitle');
+    const placeFeatures = document.getElementById('placeFeatures');
+    const placeLocation = document.getElementById('placeLocation');
+    const placeTip = document.getElementById('placeTip');
+    const placeTags = document.getElementById('placeTags');
+    const naverMapLink = document.getElementById('naverMapSearch');
+    
+    // Mobile Crowd Reporting
+    const crowdBadge = document.getElementById('crowdBadge');
+    const crowdText = document.getElementById('crowdText');
+    const crowdTime = document.getElementById('crowdTime');
+
+    // Add / Edit Modal DOM Elements
+    const openAddPlaceBtn = document.getElementById('openAddPlace');
+    const placeFormModal = document.getElementById('placeFormModal');
+    const closePlaceFormBtn = document.getElementById('closePlaceForm');
+    const cancelPlaceFormBtn = document.getElementById('cancelPlaceForm');
+    const savePlaceBtn = document.getElementById('savePlaceBtn');
+    const deletePlaceBtn = document.getElementById('deletePlaceBtn');
+    
+    const placeFormTitle = document.getElementById('placeFormTitle');
+    const formPlaceId = document.getElementById('formPlaceId');
+    const formPlaceName = document.getElementById('formPlaceName');
+    const formPlaceCategory = document.getElementById('formPlaceCategory');
+    const formPlaceLat = document.getElementById('formPlaceLat');
+    const formPlaceLng = document.getElementById('formPlaceLng');
+    const formPlaceFeatures = document.getElementById('formPlaceFeatures');
+    const formPlaceLocation = document.getElementById('formPlaceLocation');
+    const formPlaceTip = document.getElementById('formPlaceTip');
+    const formPlaceTags = document.getElementById('formPlaceTags');
+
+    // ----------------------------------------------------
+    // 3. Setup Logic & Map Booting
+    // ----------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      loadMergedDatabase();
+      loadLeafletMap();
+      setupEventListeners();
+    });
+
+    function loadMergedDatabase() {
+      try {
+        const customSpots = JSON.parse(localStorage.getItem('ku_custom_spots') || '[]');
+        const customSpotIds = customSpots.map(s => s.id);
+        const filteredDefaults = DEFAULT_SPOT_DATA.filter(d => !customSpotIds.includes(d.id));
+        const combined = [...filteredDefaults, ...customSpots];
+        SPOT_DATA = combined.filter(s => !s.isDeleted);
+      } catch (e) {
+        console.error("Failed to load local database, falling back to defaults", e);
+        SPOT_DATA = [...DEFAULT_SPOT_DATA];
+      }
+    }
+
+    function getUniqueHashtags() {
+      const tagsSet = new Set();
+      SPOT_DATA.forEach(spot => {
+        if (spot.tags) {
+          spot.tags.forEach(tag => {
+            if (tag.trim()) tagsSet.add(tag.trim());
+          });
+        }
+      });
+      return Array.from(tagsSet);
+    }
+
+    // ----------------------------------------------------
+    // 4. Map System Initialization (Leaflet Only)
+    // ----------------------------------------------------
+    function loadLeafletMap() {
+      if (leafletTempMarker && leafletMapInstance) {
+        leafletMapInstance.removeLayer(leafletTempMarker);
+        leafletTempMarker = null;
+      }
+
+      if (!leafletMapInstance) {
+        leafletMapInstance = L.map('leafletMap', {
+          zoomControl: false
+        }).setView([CENTER_LAT, CENTER_LNG], DEFAULT_ZOOM);
+
+        L.control.zoom({
+          position: 'bottomright'
+        }).addTo(leafletMapInstance);
+
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 20
+        }).addTo(leafletMapInstance);
+
+        leafletMapInstance.on('click', (e) => {
+          handleMapClick(e.latlng.lat, e.latlng.lng);
+        });
+      }
+
+      renderLeafletMarkers();
+      renderHashtags();
+      applyFilters(); 
+    }
+
+    // ----------------------------------------------------
+    // 5. Map Clicks (Temporary Pin Drop)
+    // ----------------------------------------------------
+    function handleMapClick(lat, lng) {
+      closePlaceDetailsView();
+      
+      if (leafletTempMarker && leafletMapInstance) leafletMapInstance.removeLayer(leafletTempMarker);
+
+      const latFixed = lat.toFixed(6);
+      const lngFixed = lng.toFixed(6);
+
+      const tempIcon = L.divIcon({
+        className: 'temp-pin-wrapper',
+        html: `<div class="custom-marker temp-pin" style="background-color: #888; border: 2px solid white; box-shadow: var(--shadow-md); width: 30px; height: 30px;">
+                 <i class="fa-solid fa-location-crosshairs" style="color: white;"></i>
+               </div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+
+      leafletTempMarker = L.marker([lat, lng], { icon: tempIcon }).addTo(leafletMapInstance);
+      
+      const popupContent = `
+        <div style="padding: 10px; width: 180px; text-align: center;">
+          <div style="font-size: 0.8rem; font-weight: 500; color: #555; margin-bottom: 6px;">
+            📍 위도: ${latFixed}<br>경도: ${lngFixed}
+          </div>
+          <button class="temp-popup-btn" onclick="openAddPlaceModal(${lat}, ${lng})">
+            <i class="fa-solid fa-plus"></i> 여기 장소 등록
+          </button>
+        </div>
+      `;
+      
+      leafletTempMarker.bindPopup(popupContent, { closeButton: false }).openPopup();
+    }
+
+    // ----------------------------------------------------
+    // 6. UI Renders: Hashtags & Sidebars
+    // ----------------------------------------------------
+    function renderHashtags() {
+      const hashtags = getUniqueHashtags();
+      
+      // Render Desktop Sidebar Hashtags
+      const desktopContainer = document.getElementById('desktopHashtagContainer');
+      if (desktopContainer) {
+        desktopContainer.innerHTML = '';
+        
+        if (hashtags.length === 0) {
+          desktopContainer.innerHTML = `<span style="font-size:0.75rem; color: #999;">태그 없음</span>`;
+        } else {
+          hashtags.forEach(tag => {
+            const btn = document.createElement('button');
+            btn.className = `tag-pill ${selectedHashtag === tag ? 'active' : ''}`;
+            btn.innerText = tag;
+            btn.addEventListener('click', () => toggleHashtag(tag));
+            desktopContainer.appendChild(btn);
+          });
+        }
+      }
+
+      // Render Mobile Floating Scrollable Hashtags
+      const mobileContainer = document.getElementById('mobileHashtagContainer');
+      if (mobileContainer) {
+        mobileContainer.innerHTML = '';
+        hashtags.forEach(tag => {
+          const btn = document.createElement('button');
+          btn.className = `tag-pill ${selectedHashtag === tag ? 'active' : ''}`;
+          btn.innerText = tag;
+          btn.addEventListener('click', () => toggleHashtag(tag));
+          mobileContainer.appendChild(btn);
+        });
+      }
+    }
+
+    function toggleHashtag(tag) {
+      if (selectedHashtag === tag) {
+        selectedHashtag = null; 
+      } else {
+        selectedHashtag = tag;
+      }
+      renderHashtags();
+      applyFilters();
+    }
+
+    function syncCategoryFilter(category) {
+      activeCategory = category;
+      
+      document.querySelectorAll('header .filter-btn').forEach(btn => {
+        if (btn.getAttribute('data-category') === category) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+
+      document.querySelectorAll('.sidebar-category-filters .sidebar-filter-btn').forEach(btn => {
+        if (btn.getAttribute('data-category') === category) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+
+      applyFilters();
+    }
+
+    // Apply combined filters to Markers and Lists
+    function applyFilters() {
+      closePlaceDetailsView();
+
+      const filteredSpots = SPOT_DATA.filter(spot => {
+        const categoryMatch = activeCategory === 'all' || spot.category === activeCategory;
+        const hashtagMatch = !selectedHashtag || spot.tags.includes(selectedHashtag);
+        return categoryMatch && hashtagMatch;
+      });
+
+      // 1. Update Map Markers
+      if (leafletMapInstance) {
+        leafletMarkers.forEach(marker => {
+          const isVisible = filteredSpots.some(s => s.id === marker.spotId);
+          if (isVisible) {
+            if (!leafletMapInstance.hasLayer(marker)) marker.addTo(leafletMapInstance);
+            
+            // Maintain active marker state (scale & pulse ring)
+            const el = marker.getElement();
+            if (el) {
+              const markerDiv = el.querySelector('.custom-marker');
+              if (markerDiv) {
+                if (marker.spotId === currentlySelectedPlaceId) {
+                  markerDiv.classList.add('active-selected');
+                } else {
+                  markerDiv.classList.remove('active-selected');
+                }
+              }
+            }
+          } else {
+            leafletMapInstance.removeLayer(marker);
+          }
+        });
+      }
+
+      // 2. Update Sidebar List View
+      renderSidebarPlaceList(filteredSpots);
+    }
+
+    // Render place items inside desktop sidebar
+    function renderSidebarPlaceList(spots) {
+      const container = document.getElementById('placeListContainer');
+      if (!container) return;
+
+      container.innerHTML = '';
+
+      if (spots.length === 0) {
+        container.innerHTML = `
+          <div style="padding: 40px 20px; text-align: center; color: var(--text-muted);">
+            <i class="fa-solid fa-circle-exclamation" style="font-size: 2rem; color: #ccc; margin-bottom: 10px;"></i>
+            <p style="font-size: 0.9rem;">해당하는 장소가 존재하지 않습니다.</p>
+          </div>
+        `;
+        return;
+      }
+
+      spots.forEach(spot => {
+        const config = getCategoryConfig(spot.category);
+        const latestReport = getLatestCrowdReport(spot.id);
+        
+        let crowdHtml = `<span class="badge-none" style="font-size: 0.7rem; padding: 2px 6px; border-radius:10px;">정보없음</span>`;
+        if (latestReport) {
+          const label = getStatusLabel(latestReport.status);
+          const colorClass = latestReport.status === 'free' ? 'badge-free' : (latestReport.status === 'normal' ? 'badge-normal' : 'badge-busy');
+          crowdHtml = `<span class="status-badge ${colorClass}" style="font-size: 0.7rem; padding: 2px 6px; border-radius:10px; box-shadow:none; gap: 3px;"><span class="pulse-dot" style="width: 4px; height: 4px;"></span>${label}</span>`;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'place-card';
+        card.setAttribute('data-id', spot.id);
+        
+        if (currentlySelectedPlaceId === spot.id) {
+          card.classList.add('selected');
+        }
+
+        card.innerHTML = `
+          <div class="place-card-header">
+            <div class="place-card-title">${spot.name}</div>
+            <span class="place-category ${config.class}" style="font-size: 0.65rem; padding: 2px 6px; margin: 0;">${spot.categoryText}</span>
+          </div>
+          <div class="place-card-features">${spot.features}</div>
+          <div class="place-card-footer">
+            <div class="place-card-tags">${spot.tags.slice(0, 2).join(' ')}</div>
+            <div class="place-card-status">${crowdHtml}</div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          const centerCoords = spot.coords;
+          if (leafletMapInstance) {
+            leafletMapInstance.setView(centerCoords, 17);
+            const marker = leafletMarkers.find(m => m.spotId === spot.id);
+            if (marker) marker.openPopup();
+          }
+          openPlaceDetails(spot.id);
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    // ----------------------------------------------------
+    // 7. Marker Renderers
+    // ----------------------------------------------------
+    function getCategoryConfig(category) {
+      if (category === 'honbab') {
+        return {
+          bgColor: 'var(--ku-crimson)', // Crimson
+          iconColor: '#ffffff', // White icon
+          borderColor: 'transparent',
+          shadow: 'rgba(134, 38, 51, 0.45)',
+          icon: 'fa-utensils',
+          class: 'category-honbab'
+        };
+      } else {
+        return {
+          bgColor: '#ffffff', // White
+          iconColor: 'var(--ku-crimson)', // Crimson icon
+          borderColor: 'var(--ku-crimson)', // Crimson border
+          shadow: 'rgba(0, 0, 0, 0.15)',
+          icon: 'fa-mug-hot',
+          class: 'category-kagong'
+        };
+      }
+    }
+
+    function renderLeafletMarkers() {
+      if (!leafletMapInstance) return;
+      leafletMarkers.forEach(m => leafletMapInstance.removeLayer(m));
+      leafletMarkers = [];
+
+      SPOT_DATA.forEach(spot => {
+        const config = getCategoryConfig(spot.category);
+        
+        const customIcon = L.divIcon({
+          className: 'leaflet-custom-marker-wrapper',
+          html: `<div class="custom-marker" data-spot-id="${spot.id}" style="background-color: ${config.bgColor}; border: 2.5px solid ${config.borderColor}; box-shadow: 0 4px 10px ${config.shadow}; width: 34px; height: 34px;">
+                   <i class="fa-solid ${config.icon}" style="color: ${config.iconColor};"></i>
+                 </div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
+        });
+
+        const marker = L.marker(spot.coords, { icon: customIcon }).addTo(leafletMapInstance);
+        
+        const latestReport = getLatestCrowdReport(spot.id);
+        let crowdHtml = `<span style="color: #888;">혼잡 정보 없음</span>`;
+        if (latestReport) {
+          const statusText = getStatusLabel(latestReport.status);
+          const statusColor = getStatusColor(latestReport.status);
+          crowdHtml = `<span style="color: ${statusColor}; font-weight: 700;">● ${statusText}</span>`;
+        }
+
+        const popupContent = `
+          <div class="custom-popup-content">
+            <span class="place-category ${config.class}">${spot.category === 'honbab' ? '혼밥' : '카공'}</span>
+            <div class="popup-title">${spot.name}</div>
+            <div class="popup-feature"><i class="fa-solid fa-circle-check" style="color: var(--ku-crimson);"></i> ${spot.features.split(',')[0]}</div>
+            <div class="popup-crowd">실시간: ${crowdHtml}</div>
+            <div class="popup-action">
+              <button onclick="openPlaceDetails(${spot.id})">상세정보 및 제보 <i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+          </div>
+        `;
+
+        marker.bindPopup(popupContent, {
+          closeButton: false,
+          offset: [0, -10]
+        });
+
+        marker.spotCategory = spot.category;
+        marker.spotId = spot.id;
+
+        marker.updatePopupContent = function() {
+          const updatedReport = getLatestCrowdReport(spot.id);
+          let updatedCrowdHtml = `<span style="color: #888;">혼잡 정보 없음</span>`;
+          if (updatedReport) {
+            const statusText = getStatusLabel(updatedReport.status);
+            const statusColor = getStatusColor(updatedReport.status);
+            updatedCrowdHtml = `<span style="color: ${statusColor}; font-weight: 700;">● ${statusText}</span>`;
+          }
+          const updatedContent = `
+            <div class="custom-popup-content">
+              <span class="place-category ${config.class}">${spot.category === 'honbab' ? '혼밥' : '카공'}</span>
+              <div class="popup-title">${spot.name}</div>
+              <div class="popup-feature"><i class="fa-solid fa-circle-check" style="color: var(--ku-crimson);"></i> ${spot.features.split(',')[0]}</div>
+              <div class="popup-crowd">실시간: ${updatedCrowdHtml}</div>
+              <div class="popup-action">
+                <button onclick="openPlaceDetails(${spot.id})">상세정보 및 제보 <i class="fa-solid fa-chevron-right"></i></button>
+              </div>
+            </div>
+          `;
+          marker.setPopupContent(updatedContent);
+        };
+
+        leafletMarkers.push(marker);
+      });
+    }
+
+    // ----------------------------------------------------
+    // 8. Crowdsourcing (localStorage Status)
+    // ----------------------------------------------------
+    function getLatestCrowdReport(placeId) {
+      try {
+        const reports = JSON.parse(localStorage.getItem('ku_crowd_reports') || '{}');
+        return reports[placeId] || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveCrowdReport(placeId, status) {
+      try {
+        const reports = JSON.parse(localStorage.getItem('ku_crowd_reports') || '{}');
+        reports[placeId] = {
+          placeId: placeId,
+          status: status,
+          timestamp: Date.now()
+        };
+        localStorage.setItem('ku_crowd_reports', JSON.stringify(reports));
+        
+        // Refresh leaflet popup info if open
+        leafletMarkers.forEach(m => {
+          if (m.spotId === placeId) m.updatePopupContent();
+        });
+        
+        applyFilters(); 
+      } catch (e) {}
+    }
+
+    function getStatusLabel(status) {
+      switch (status) {
+        case 'free': return '여유';
+        case 'normal': return '보통';
+        case 'busy': return '혼잡';
+        default: return '정보 없음';
+      }
+    }
+
+    function getStatusColor(status) {
+      switch (status) {
+        case 'free': return 'var(--status-free)';
+        case 'normal': return 'var(--status-normal)';
+        case 'busy': return 'var(--status-busy)';
+        default: return '#868e96';
+      }
+    }
+
+    function getRelativeTimeString(timestamp) {
+      const diffMs = Date.now() - timestamp;
+      const diffSec = Math.floor(diffMs / 1000);
+      const diffMin = Math.floor(diffSec / 60);
+      const diffHr = Math.floor(diffMin / 60);
+
+      if (diffSec < 10) return "방금 전";
+      if (diffSec < 60) return `${diffSec}초 전`;
+      if (diffMin < 60) return `${diffMin}분 전`;
+      if (diffHr < 24) return `${diffHr}시간 전`;
+      return new Date(timestamp).toLocaleDateString();
+    }
+
+    function updateCrowdUI(placeId) {
+      const report = getLatestCrowdReport(placeId);
+      
+      // Update Mobile Drawer Indicators
+      const mobileBadge = document.getElementById('crowdBadge');
+      const mobileText = document.getElementById('crowdText');
+      const mobileTime = document.getElementById('crowdTime');
+
+      // Update Desktop Sidebar Indicators
+      const desktopBadge = document.getElementById('sidebarCrowdBadge');
+      const desktopText = document.getElementById('sidebarCrowdText');
+      const desktopTime = document.getElementById('sidebarCrowdTime');
+
+      function applyStatus(badge, textEl, timeEl) {
+        if (!badge || !textEl || !timeEl) return;
+        badge.className = "status-badge";
+        if (!report) {
+          badge.classList.add('badge-none');
+          textEl.innerText = "정보 없음";
+          timeEl.innerText = "";
+        } else {
+          const { status, timestamp } = report;
+          const relativeTimeStr = getRelativeTimeString(timestamp);
+          
+          textEl.innerText = getStatusLabel(status);
+          timeEl.innerText = `(${relativeTimeStr} 제보)`;
+
+          if (status === 'free') badge.classList.add('badge-free');
+          if (status === 'normal') badge.classList.add('badge-normal');
+          if (status === 'busy') badge.classList.add('badge-busy');
+        }
+      }
+
+      applyStatus(mobileBadge, mobileText, mobileTime);
+      applyStatus(desktopBadge, desktopText, desktopTime);
+    }
+
+    // ----------------------------------------------------
+    // 9. Place Add / Edit / Delete (CRUD)
+    // ----------------------------------------------------
+    function openAddPlaceModal(lat, lng) {
+      placeFormTitle.innerText = "새 장소 등록";
+      formPlaceId.value = "";
+      formPlaceName.value = "";
+      formPlaceCategory.value = "honbab";
+      formPlaceFeatures.value = "";
+      formPlaceLocation.value = "";
+      formPlaceTip.value = "";
+      formPlaceTags.value = "";
+      
+      formPlaceLat.value = lat ? lat.toFixed(6) : "";
+      formPlaceLng.value = lng ? lng.toFixed(6) : "";
+
+      deletePlaceBtn.style.display = "none";
+      placeFormModal.classList.add('active');
+    }
+
+    function openEditPlaceModal(placeId) {
+      const spot = SPOT_DATA.find(s => s.id === placeId);
+      if (!spot) return;
+
+      placeFormTitle.innerText = "장소 정보 수정";
+      formPlaceId.value = spot.id;
+      formPlaceName.value = spot.name;
+      formPlaceCategory.value = spot.category;
+      formPlaceLat.value = spot.coords[0];
+      formPlaceLng.value = spot.coords[1];
+      formPlaceFeatures.value = spot.features;
+      formPlaceLocation.value = spot.location;
+      formPlaceTip.value = spot.tip;
+      formPlaceTags.value = spot.tags.join(', ');
+
+      deletePlaceBtn.style.display = "block";
+      placeFormModal.classList.add('active');
+    }
+
+    // Save/Insert Place
+    function handleSavePlace() {
+      const name = formPlaceName.value.trim();
+      const category = formPlaceCategory.value;
+      const lat = parseFloat(formPlaceLat.value);
+      const lng = parseFloat(formPlaceLng.value);
+      const features = formPlaceFeatures.value.trim();
+      const locationVal = formPlaceLocation.value.trim();
+      const tipVal = formPlaceTip.value.trim();
+      const tagsStr = formPlaceTags.value.trim();
+
+      if (!name || isNaN(lat) || isNaN(lng) || !features) {
+        showToast("⚠️ 필수 입력 항목(*)을 모두 입력해 주세요.");
+        return;
+      }
+
+      const tagsArray = tagsStr 
+        ? tagsStr.split(',').map(t => {
+            let clean = t.trim();
+            if (clean && !clean.startsWith('#')) clean = '#' + clean;
+            return clean;
+          }).filter(t => t.length > 1)
+        : [];
+
+      let id = parseInt(formPlaceId.value);
+      const isNew = isNaN(id);
+
+      try {
+        const customSpots = JSON.parse(localStorage.getItem('ku_custom_spots') || '[]');
+        
+        if (isNew) {
+          id = Date.now();
+          const newSpot = {
+            id: id,
+            name: name,
+            category: category,
+            categoryText: category === 'honbab' ? '혼밥' : '카공',
+            coords: [lat, lng],
+            features: features,
+            location: locationVal,
+            tip: tipVal,
+            tags: tagsArray,
+            isCustom: true
+          };
+          customSpots.push(newSpot);
+        } else {
+          const index = customSpots.findIndex(s => s.id === id);
+          const editedSpot = {
+            id: id,
+            name: name,
+            category: category,
+            categoryText: category === 'honbab' ? '혼밥' : '카공',
+            coords: [lat, lng],
+            features: features,
+            location: locationVal,
+            tip: tipVal,
+            tags: tagsArray
+          };
+
+          if (index !== -1) {
+            customSpots[index] = { ...customSpots[index], ...editedSpot };
+          } else {
+            customSpots.push(editedSpot);
+          }
+        }
+
+        localStorage.setItem('ku_custom_spots', JSON.stringify(customSpots));
+        
+        loadMergedDatabase();
+        renderHashtags();
+        loadLeafletMap(); 
+        
+        placeFormModal.classList.remove('active');
+        closePlaceDetailsView();
+        
+        showToast(isNew ? "📍 새 장소가 등록되었습니다!" : "🔧 장소 정보가 수정되었습니다.");
+      } catch (e) {
+        showToast("⚠️ 장소 저장 중 오류가 발생했습니다.");
+      }
+    }
+
+    function handleDeletePlace() {
+      const id = parseInt(formPlaceId.value);
+      if (isNaN(id)) return;
+
+      if (!confirm("정말로 이 장소를 지도에서 삭제하시겠습니까?")) return;
+
+      try {
+        const customSpots = JSON.parse(localStorage.getItem('ku_custom_spots') || '[]');
+        const index = customSpots.findIndex(s => s.id === id);
+
+        if (index !== -1) {
+          const spot = customSpots[index];
+          if (spot.isCustom) {
+            customSpots.splice(index, 1);
+          } else {
+            customSpots[index].isDeleted = true;
+          }
+        } else {
+          customSpots.push({ id: id, isDeleted: true });
+        }
+
+        localStorage.setItem('ku_custom_spots', JSON.stringify(customSpots));
+        
+        loadMergedDatabase();
+        renderHashtags();
+        loadLeafletMap();
+
+        placeFormModal.classList.remove('active');
+        closePlaceDetailsView();
+        showToast("🗑️ 장소가 삭제되었습니다.");
+      } catch (e) {
+        showToast("⚠️ 삭제 중 오류가 발생했습니다.");
+      }
+    }
+
+    // ----------------------------------------------------
+    // 10. Navigation View State Handlers
+    // ----------------------------------------------------
+    function openPlaceDetails(id) {
+      const spot = SPOT_DATA.find(s => s.id === id);
+      if (!spot) return;
+
+      currentlySelectedPlaceId = id;
+      const config = getCategoryConfig(spot.category);
+
+      // Trigger map marker focus highlights (Scale + pulse ring)
+      leafletMarkers.forEach(m => {
+        const el = m.getElement();
+        if (el) {
+          const markerDiv = el.querySelector('.custom-marker');
+          if (markerDiv) {
+            if (m.spotId === id) {
+              markerDiv.classList.add('active-selected');
+            } else {
+              markerDiv.classList.remove('active-selected');
+            }
+          }
+        }
+      });
+
+      const isDesktop = window.getComputedStyle(document.querySelector('.sidebar')).display !== 'none';
+
+      if (isDesktop) {
+        // Render inside desktop sidebar detail pane
+        document.getElementById('sidebarPlaceCategory').className = `place-category ${config.class}`;
+        document.getElementById('sidebarPlaceCategory').innerText = spot.categoryText;
+        document.getElementById('sidebarPlaceTitle').innerText = spot.name;
+        document.getElementById('sidebarPlaceFeatures').innerText = spot.features;
+        document.getElementById('sidebarPlaceLocation').innerText = spot.location || "정보 없음";
+        document.getElementById('sidebarPlaceTip').innerText = spot.tip || "추천 팁을 직접 입력해 주세요.";
+
+        const tagsContainer = document.getElementById('sidebarPlaceTags');
+        tagsContainer.innerHTML = '';
+        if (spot.tags && spot.tags.length > 0) {
+          spot.tags.forEach(tag => {
+            const badge = document.createElement('span');
+            badge.className = 'tag-badge';
+            badge.innerText = tag;
+            tagsContainer.appendChild(badge);
+          });
+        }
+
+        document.getElementById('sidebarNaverMapSearch').href = `https://map.naver.com/v5/search/${encodeURIComponent("안암역 " + spot.name)}`;
+
+        // Switch sidebar views
+        document.getElementById('sidebarListView').classList.add('hidden');
+        document.getElementById('sidebarDetailView').classList.remove('hidden');
+
+        // Highlight active sidebar list card
+        document.querySelectorAll('.place-card').forEach(card => {
+          if (parseInt(card.getAttribute('data-id')) === id) {
+            card.classList.add('selected');
+          } else {
+            card.classList.remove('selected');
+          }
+        });
+
+        updateCrowdUI(id);
+      } else {
+        // Render inside mobile bottom drawer
+        placeCategory.className = `place-category ${config.class}`;
+        placeCategory.innerText = spot.categoryText;
+        placeTitle.innerText = spot.name;
+        placeFeatures.innerText = spot.features;
+        placeLocation.innerText = spot.location || "정보 없음";
+        placeTip.innerText = spot.tip || "추천 팁을 직접 입력해 주세요.";
+
+        placeTags.innerHTML = '';
+        if (spot.tags && spot.tags.length > 0) {
+          spot.tags.forEach(tag => {
+            const badge = document.createElement('span');
+            badge.className = 'tag-badge';
+            badge.innerText = tag;
+            placeTags.appendChild(badge);
+          });
+        }
+
+        naverMapLink.href = `https://map.naver.com/v5/search/${encodeURIComponent("안암역 " + spot.name)}`;
+        detailDrawer.classList.add('active');
+
+        updateCrowdUI(id);
+      }
+
+      if (liveUpdateTimer) clearInterval(liveUpdateTimer);
+      liveUpdateTimer = setInterval(() => {
+        if (currentlySelectedPlaceId) {
+          updateCrowdUI(currentlySelectedPlaceId);
+        }
+      }, 5000);
+    }
+
+    function closePlaceDetailsView() {
+      // Remove pulsing active states from markers on close
+      leafletMarkers.forEach(m => {
+        const el = m.getElement();
+        if (el) {
+          const markerDiv = el.querySelector('.custom-marker');
+          if (markerDiv) markerDiv.classList.remove('active-selected');
+        }
+      });
+
+      currentlySelectedPlaceId = null;
+      if (liveUpdateTimer) {
+        clearInterval(liveUpdateTimer);
+        liveUpdateTimer = null;
+      }
+      
+      // Close mobile drawer
+      detailDrawer.classList.remove('active');
+      
+      // Close desktop sidebar detail view
+      const listPane = document.getElementById('sidebarListView');
+      const detailPane = document.getElementById('sidebarDetailView');
+      if (listPane && detailPane) {
+        listPane.classList.remove('hidden');
+        detailPane.classList.add('hidden');
+      }
+
+      // Remove card highlights
+      document.querySelectorAll('.place-card').forEach(c => c.classList.remove('selected'));
+    }
+
+    // ----------------------------------------------------
+    // 11. Event Listeners Config
+    // ----------------------------------------------------
+    function setupEventListeners() {
+      // Mobile Filters click
+      document.querySelectorAll('header .filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const category = btn.getAttribute('data-category');
+          syncCategoryFilter(category);
+        });
+      });
+
+      // Desktop Filters click
+      document.querySelectorAll('.sidebar-category-filters .sidebar-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const category = btn.getAttribute('data-category');
+          syncCategoryFilter(category);
+        });
+      });
+
+      // Drawer close click (Mobile)
+      closeDrawerBtn.addEventListener('click', () => {
+        closePlaceDetailsView();
+      });
+
+      // Back to List click (Desktop)
+      backToListBtn.addEventListener('click', () => {
+        closePlaceDetailsView();
+      });
+
+      // Crowd Report Clicks
+      const allReportBtns = document.querySelectorAll('.report-btn');
+      allReportBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!currentlySelectedPlaceId) return;
+          const status = btn.getAttribute('data-status');
+          saveCrowdReport(currentlySelectedPlaceId, status);
+          updateCrowdUI(currentlySelectedPlaceId);
+          showToast(`🟢 제보가 반영되었습니다! (${getStatusLabel(status)})`);
+        });
+      });
+
+      // Custom Place addition trigger
+      openAddPlaceBtn.addEventListener('click', () => {
+        openAddPlaceModal();
+      });
+
+      // Edit Button triggers
+      editPlaceBtn.addEventListener('click', () => {
+        if (currentlySelectedPlaceId) openEditPlaceModal(currentlySelectedPlaceId);
+      });
+
+      sidebarEditPlaceBtn.addEventListener('click', () => {
+        if (currentlySelectedPlaceId) openEditPlaceModal(currentlySelectedPlaceId);
+      });
+
+      // CRUD Form Close trigger
+      [closePlaceFormBtn, cancelPlaceFormBtn, placeFormModal].forEach(el => {
+        el.addEventListener('click', (e) => {
+          if (e.target === el || el !== placeFormModal) {
+            placeFormModal.classList.remove('active');
+            if (leafletTempMarker && leafletMapInstance) leafletMapInstance.removeLayer(leafletTempMarker);
+          }
+        });
+      });
+
+      // CRUD Save/Delete actions
+      savePlaceBtn.addEventListener('click', handleSavePlace);
+      deletePlaceBtn.addEventListener('click', handleDeletePlace);
+    }
+
+    function showToast(message) {
+      appToast.innerText = message;
+      appToast.classList.add('show');
+      setTimeout(() => {
+        appToast.classList.remove('show');
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
